@@ -239,14 +239,21 @@ abk_storage_rollback_probe_patch_file() {
   local patch_file="$1"
   local target_dir="$2"
 
+  # 空补丁（某些月份该子模块没有差异）视为 no-op；老版本 git 不支持
+  # `git apply --allow-empty`，所以在这里显式处理。
+  if [ ! -s "$patch_file" ]; then
+    printf '%s\n' "already|$patch_file"
+    return 0
+  fi
+
   (
     cd "$target_dir" || exit
-    if git apply --reverse --check --allow-empty "$patch_file" >/dev/null 2>&1; then
+    if git apply --reverse --check "$patch_file" >/dev/null 2>&1; then
       printf '%s\n' "reverse|$patch_file"
       exit 0
     fi
 
-    if git apply --check --allow-empty "$patch_file" >/dev/null 2>&1; then
+    if git apply --check "$patch_file" >/dev/null 2>&1; then
       printf '%s\n' "already|$patch_file"
       exit 0
     fi
@@ -306,7 +313,7 @@ abk_storage_rollback_apply_selected_patch() {
     reverse)
       (
         cd "$target_dir" || exit
-        git apply --reverse --allow-empty "$patch_file"
+        git apply --reverse "$patch_file"
       )
       abk_log "applied rollback patch: $patch_file"
       ;;
@@ -367,7 +374,7 @@ abk_storage_rollback_f2fs_patch() {
     return 0
   fi
 
-  abk_die "rollback patch does not match current kernel tree: $patch_file"
+  abk_die "rollback patch does not match current kernel tree: $(abk_storage_rollback_resolve_target_tag)"
 }
 
 abk_storage_rollback_fix_is_dot_dotdot_conflict() {

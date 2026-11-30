@@ -72,13 +72,13 @@ abk_apply_reverse_patch() {
 
   (
     cd "$target_dir" || exit
-    if git apply --reverse --check --allow-empty "$patch_file" >/dev/null 2>&1; then
-      git apply --reverse --allow-empty "$patch_file"
+    if git apply --reverse --check "$patch_file" >/dev/null 2>&1; then
+      git apply --reverse "$patch_file"
       abk_log "applied rollback patch: $patch_file"
       exit 0
     fi
 
-    if git apply --check --allow-empty "$patch_file" >/dev/null 2>&1; then
+    if git apply --check "$patch_file" >/dev/null 2>&1; then
       abk_log "rollback patch already applied: $patch_file"
       exit 0
     fi
