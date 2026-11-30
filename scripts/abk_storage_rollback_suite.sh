@@ -347,6 +347,58 @@ abk_storage_rollback_optional_patch() {
   abk_storage_rollback_apply_selected_patch "$patch_subdir" "$common_dir"
 }
 
+abk_storage_rollback_baseline_tag() {
+  case "$(abk_storage_rollback_kernel_branch)" in
+    android13-5.15) printf '%s\n' 'android13-5.15-2024-08_r6' ;;
+    android14-6.1) printf '%s\n' 'android14-6.1-2024-01_r24' ;;
+    *) return 1 ;;
+  esac
+}
+
+# 当所有预生成的月度补丁都匹配不上（上游月度分支会持续合入 LTS 回补，
+# 分支头和生成补丁时的 rXX tag 不再一致）时，直接从 Google 的 archive
+# 接口拉回该子模块的基线源码覆盖上去，效果等价于“打上回滚补丁”，
+# 但不再依赖任何上下文匹配。
+abk_storage_rollback_restore_baseline_tree() {
+  local subdir="$1"
+  local common_dir tag base url tmp
+
+  common_dir="$(abk_storage_rollback_common_dir)"
+  tag="$(abk_storage_rollback_baseline_tag)" || return 1
+  base="${ABK_STORAGE_ROLLBACK_ARCHIVE_BASE:-https://android.googlesource.com/kernel/common/+archive}"
+  url="${base}/${tag}/${subdir}.tar.gz"
+  tmp="$(mktemp -d)"
+
+  abk_warn "no rollback patch matches the current tree; restoring $subdir from baseline $tag"
+  abk_warn "source: $url"
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 --connect-timeout 30 "$url" -o "$tmp/baseline.tar.gz" || {
+      abk_warn "baseline archive download failed"
+      rm -rf "$tmp"
+      return 1
+    }
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$tmp/baseline.tar.gz" "$url" || {
+      abk_warn "baseline archive download failed"
+      rm -rf "$tmp"
+      return 1
+    }
+  else
+    abk_warn "neither curl nor wget is available"
+    rm -rf "$tmp"
+    return 1
+  fi
+
+  if ! tar -xzf "$tmp/baseline.tar.gz" -C "$common_dir/$subdir"; then
+    abk_warn "baseline archive extraction failed"
+    rm -rf "$tmp"
+    return 1
+  fi
+
+  rm -rf "$tmp"
+  abk_log "restored $subdir from baseline $tag"
+}
 abk_storage_rollback_f2fs_is_applied() {
   local common_dir f2fs_header
 
@@ -371,6 +423,11 @@ abk_storage_rollback_f2fs_patch() {
 
   if abk_storage_rollback_f2fs_is_applied; then
     abk_log "F2FS rollback already applied with compatibility fixups"
+    return 0
+  fi
+
+  # 月度补丁全部失配（分支头漂移）时，退回“直接拉基线源码覆盖”。
+  if abk_storage_rollback_restore_baseline_tree "fs/f2fs"; then
     return 0
   fi
 
