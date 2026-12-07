@@ -9,7 +9,7 @@ if [ -f "$MODULE_DIR/module.conf" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 实验 D 预设：
+# 实验 D2 预设：
 #
 # 用途：在 6.1.157(android14-6.1-2025-12 分支头) 上验证「卡开机界面」是否
 # 由 f2fs 回滚造成，还是由 block / ufs 回滚造成。所有值都可以在 ABK 的
@@ -20,7 +20,7 @@ fi
 # ALLOW_BASELINE_RESTORE 才能编过 —— 也就是用 2024-01_r24 的 fs/f2fs 整目录
 # 覆盖当前树（等价于 run#8 实际走过的路径，但范围只剩 f2fs）。
 # ---------------------------------------------------------------------------
-export ABK_STORAGE_ROLLBACK_SUBMODULES="${ABK_STORAGE_ROLLBACK_SUBMODULES:-ufs block dm f2fs fixups}"
+export ABK_STORAGE_ROLLBACK_SUBMODULES="${ABK_STORAGE_ROLLBACK_SUBMODULES:-block f2fs fixups}"
 export ABK_STORAGE_ROLLBACK_ALLOW_BASELINE_RESTORE="${ABK_STORAGE_ROLLBACK_ALLOW_BASELINE_RESTORE:-1}"
 export ABK_STORAGE_ROLLBACK_ALLOW_NEIGHBOR="${ABK_STORAGE_ROLLBACK_ALLOW_NEIGHBOR:-0}"
 export ABK_STORAGE_ROLLBACK_ALLOW_PARTIAL="${ABK_STORAGE_ROLLBACK_ALLOW_PARTIAL:-0}"
