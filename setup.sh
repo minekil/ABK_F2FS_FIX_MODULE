@@ -9,22 +9,19 @@ if [ -f "$MODULE_DIR/module.conf" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 实验 D2 预设：
+# 实验 E 预设：只回滚 block/ 的请求提交与合并路径（blk-mq.c、blk-mq.h、
+# blk-merge.c、elevator.c）。不碰 blk-crypto*、bdev.c、genhd.c、partitions/*、
+# blk-settings.c —— 这些是 dm-default-key / inlinecrypt / 分区扫描的命门，
+# 也是实验 D 无限重启的最可能来源。
 #
-# 用途：在 6.1.157(android14-6.1-2025-12 分支头) 上验证「卡开机界面」是否
-# 由 f2fs 回滚造成，还是由 block / ufs 回滚造成。所有值都可以在 ABK 的
-# custom_external_modules 之外的 CI env 里覆盖（这里用 :- 只在未设置时生效）。
-#
-# 注意：当前分支头比 r22 tag 多两个 2026-05 的 f2fs 提交，任何预生成的
-# 月度补丁都无法精确匹配 fs/f2fs/compress.c，所以这一档**必须**开
-# ALLOW_BASELINE_RESTORE 才能编过 —— 也就是用 2024-01_r24 的 fs/f2fs 整目录
-# 覆盖当前树（等价于 run#8 实际走过的路径，但范围只剩 f2fs）。
+# 任何一项失配都明确失败（不降级、不整目录覆盖），最坏结果只是 CI 编译前失败，
+# 不会产出刷机包。
 # ---------------------------------------------------------------------------
-export ABK_STORAGE_ROLLBACK_SUBMODULES="${ABK_STORAGE_ROLLBACK_SUBMODULES:-block f2fs fixups}"
-export ABK_STORAGE_ROLLBACK_ALLOW_BASELINE_RESTORE="${ABK_STORAGE_ROLLBACK_ALLOW_BASELINE_RESTORE:-1}"
-export ABK_STORAGE_ROLLBACK_ALLOW_NEIGHBOR="${ABK_STORAGE_ROLLBACK_ALLOW_NEIGHBOR:-0}"
-export ABK_STORAGE_ROLLBACK_ALLOW_PARTIAL="${ABK_STORAGE_ROLLBACK_ALLOW_PARTIAL:-0}"
-export ABK_STORAGE_ROLLBACK_ALLOW_FUZZ="${ABK_STORAGE_ROLLBACK_ALLOW_FUZZ:-1}"
+export ABK_STORAGE_ROLLBACK_SUBMODULES="${ABK_STORAGE_ROLLBACK_SUBMODULES:-block}"
+export ABK_STORAGE_ROLLBACK_ALLOW_BASELINE_RESTORE=0
+export ABK_STORAGE_ROLLBACK_ALLOW_NEIGHBOR=0
+export ABK_STORAGE_ROLLBACK_ALLOW_PARTIAL=0
+export ABK_STORAGE_ROLLBACK_ALLOW_FUZZ=1
 
 # shellcheck disable=SC1091
 source "$MODULE_DIR/scripts/libabk.sh"
@@ -40,6 +37,7 @@ abk_log "module: $module_name"
 abk_log "version: $module_version"
 abk_log "stage: $CUSTOM_EXTERNAL_MODULE_STAGE"
 abk_log "kernel root: $KERNEL_ROOT"
+abk_log "preset: experiment E (block request path only)"
 if [ -n "${ABK_MODULE_CHILD_ID:-}" ]; then
   abk_log "module-set child: ${ABK_MODULE_CHILD_ID}"
 fi
@@ -53,9 +51,6 @@ case "$CUSTOM_EXTERNAL_MODULE_STAGE" in
     ;;
 esac
 
-# Always end with an explicit path summary (exact / neighbor / baseline /
-# no-op / skipped / failed) so a failed build log tells which route was taken
-# and which patch file was used, and in which direction.
 abk_storage_rollback_print_summary
 
 abk_log "done"
